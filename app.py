@@ -10,7 +10,7 @@ from langchain_cohere import ChatCohere
 from langchain_core.messages import HumanMessage, AIMessage
 
 
-# 1. Page settings
+# 1. Page configuration
 st.set_page_config(
     page_title="AI Voice Chatbot",
     page_icon="🎙️",
@@ -18,7 +18,7 @@ st.set_page_config(
 )
 
 
-# 2. Load API key
+# 2. Load Cohere API key
 load_dotenv()
 
 api_key = os.getenv("COHERE_API_KEY")
@@ -30,7 +30,7 @@ if not api_key:
         api_key = None
 
 if not api_key:
-    st.error("Cohere API key not found. Check your .env or Streamlit secrets.")
+    st.error("Cohere API key not found. Check your Streamlit Secrets.")
     st.stop()
 
 
@@ -46,7 +46,13 @@ def create_llm():
 llm = create_llm()
 
 
-# 4. Convert recorded voice to text
+# 4. Initialize chat history
+# IMPORTANT: This must come before displaying chat messages.
+if "chat_history" not in st.session_state:
+    st.session_state["chat_history"] = []
+
+
+# 5. Convert recorded voice to text
 def transcribe_audio(audio_file):
     recognizer = sr.Recognizer()
 
@@ -71,19 +77,20 @@ def transcribe_audio(audio_file):
     return None
 
 
-# 5. Generate AI response
+# 6. Generate AI response
 def get_ai_response(user_text):
     try:
-        messages = st.session_state.chat_history.copy()
+        messages = st.session_state["chat_history"].copy()
         messages.append(HumanMessage(content=user_text))
 
         response = llm.invoke(messages)
         answer = response.content
 
-        st.session_state.chat_history.append(
+        st.session_state["chat_history"].append(
             HumanMessage(content=user_text)
         )
-        st.session_state.chat_history.append(
+
+        st.session_state["chat_history"].append(
             AIMessage(content=answer)
         )
 
@@ -94,18 +101,20 @@ def get_ai_response(user_text):
         return None
 
 
-# 6. Convert AI response to audio using pyttsx3
-
+# 7. Convert AI response to audio
 def speak_text(text):
     audio_path = None
+    engine = None
 
     try:
         with tempfile.NamedTemporaryFile(
-            suffix=".wav", delete=False
+            suffix=".wav",
+            delete=False
         ) as audio_file:
             audio_path = audio_file.name
 
         engine = pyttsx3.init(driverName="espeak")
+
         engine.setProperty("rate", 150)
 
         engine.save_to_file(text, audio_path)
@@ -122,21 +131,27 @@ def speak_text(text):
                 st.warning("Audio could not be generated.")
 
     except Exception as e:
-        st.error(f"Text-to-speech error: {e}")
+        st.warning(f"Text-to-speech is currently unavailable: {e}")
 
     finally:
+        if engine:
+            try:
+                engine.stop()
+            except Exception:
+                pass
+
         if audio_path and os.path.exists(audio_path):
             os.remove(audio_path)
 
 
-
-# 8. App interface
-st.title("🎙️ AI Voice Chatbot")
+# 8. Display application
+st.title("AI Voice Chatbot")
 st.write("Talk to your AI assistant or type a message below!")
 
 
-# Display previous messages
-for message in st.session_state.chat_history:
+# 9. Display previous chat messages
+for message in st.session_state["chat_history"]:
+
     if isinstance(message, HumanMessage):
         with st.chat_message("user"):
             st.write(message.content)
@@ -146,10 +161,11 @@ for message in st.session_state.chat_history:
             st.write(message.content)
 
 
-# 9. Text chat
+# 10. Text chat
 user_input = st.chat_input("Type your message here...")
 
 if user_input:
+
     with st.chat_message("user"):
         st.write(user_input)
 
@@ -163,17 +179,19 @@ if user_input:
         speak_text(reply)
 
 
-# 10. Voice chat
+# 11. Voice chat
 st.divider()
-st.subheader("🎤 Voice conversation")
+st.subheader("Voice conversation")
 
 audio_file = st.audio_input("Record your voice")
 
 if audio_file and st.button("Send voice message"):
+
     with st.spinner("Converting your voice to text..."):
         user_text = transcribe_audio(audio_file)
 
     if user_text:
+
         with st.chat_message("user"):
             st.write(user_text)
 
@@ -187,7 +205,9 @@ if audio_file and st.button("Send voice message"):
             speak_text(reply)
 
 
-# 11. Clear chat
+# 12. Clear chat
 if st.button("Clear chat"):
-    st.session_state.chat_history = []
+
+    st.session_state["chat_history"] = []
+
     st.rerun()
