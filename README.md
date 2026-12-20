@@ -2,7 +2,8 @@
 
 An AI-powered voice chatbot built using Python, Streamlit, LangChain, and Cohere. Users can interact with the chatbot through text or voice and receive AI-generated responses.
 
-live demo: 
+live demo: https://aivoicechatbot-jaqobh8fdnvh74qemqf356.streamlit.app/
+
 
 ## Features
 
