@@ -1,7 +1,7 @@
 
 import os
-import tempfile
-import streamlit as st
+import json
+import streamlit.components.v1 as components
 import speech_recognition as sr
 import pyttsx3
 
@@ -103,57 +103,53 @@ def get_ai_response(user_text):
 
 # 7. Convert AI response to audio
 
+
 def speak_text(text):
-    audio_path = None
-    engine = None
+    safe_text = json.dumps(text)
 
-    try:
-        with tempfile.NamedTemporaryFile(
-            suffix=".wav",
-            delete=False
-        ) as audio_file:
-            audio_path = audio_file.name
+    html_code = f"""
+    <div style="font-family: sans-serif;">
+        <button id="speak"
+            style="padding: 10px 18px; border-radius: 8px;
+            border: none; background: #2563eb; color: white;
+            cursor: pointer; margin-right: 8px;">
+            🔊 Play AI Response
+        </button>
 
-        engine = pyttsx3.init(driverName="espeak")
+        <button id="stop"
+            style="padding: 10px 18px; border-radius: 8px;
+            border: 1px solid #999; cursor: pointer;">
+            Stop
+        </button>
+    </div>
 
-        # Select an English voice if available
-        voices = engine.getProperty("voices")
+    <script>
+        const message = {safe_text};
 
-        for voice in voices:
-            if "en" in voice.id.lower():
-                engine.setProperty("voice", voice.id)
-                break
+        document.getElementById("speak").onclick = function() {{
+            if (!("speechSynthesis" in window)) {{
+                alert("Speech is not supported in this browser.");
+                return;
+            }}
 
-        engine.setProperty("rate", 150)
+            window.speechSynthesis.cancel();
 
-        engine.save_to_file(text, audio_path)
-        engine.runAndWait()
-        engine.stop()
+            const speech = new SpeechSynthesisUtterance(message);
+            speech.lang = "en-IN";
+            speech.rate = 1;
+            speech.pitch = 1;
 
-        if os.path.exists(audio_path) and os.path.getsize(audio_path) > 44:
-            with open(audio_path, "rb") as audio_file:
-                st.audio(audio_file.read(), format="audio/wav")
-        else:
-            st.warning("Could not generate speech audio.")
+            window.speechSynthesis.speak(speech);
+        }};
 
-    except Exception as e:
-        st.warning(f"Text-to-speech error: {e}")
+        document.getElementById("stop").onclick = function() {{
+            window.speechSynthesis.cancel();
+        }};
+    </script>
+    """
 
-    finally:
-        if engine:
-            try:
-                engine.stop()
-            except Exception:
-                pass
+    components.html(html_code, height=65)
 
-        if audio_path and os.path.exists(audio_path):
-            os.remove(audio_path)
-
-
-
-# 8. Display application
-st.title("AI Voice Chatbot")
-st.write("Talk to your AI assistant or type a message below!")
 
 
 # 9. Display previous chat messages
