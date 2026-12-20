@@ -1,0 +1,7 @@
+
+streamlit
+langchain
+langchain-cohere
+python-dotenv
+SpeechRecognition
+pyttsx3
