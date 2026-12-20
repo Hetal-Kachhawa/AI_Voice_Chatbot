@@ -102,6 +102,7 @@ def get_ai_response(user_text):
 
 
 # 7. Convert AI response to audio
+
 def speak_text(text):
     audio_path = None
     engine = None
@@ -115,23 +116,28 @@ def speak_text(text):
 
         engine = pyttsx3.init(driverName="espeak")
 
+        # Select an English voice if available
+        voices = engine.getProperty("voices")
+
+        for voice in voices:
+            if "en" in voice.id.lower():
+                engine.setProperty("voice", voice.id)
+                break
+
         engine.setProperty("rate", 150)
 
         engine.save_to_file(text, audio_path)
         engine.runAndWait()
         engine.stop()
 
-        if os.path.exists(audio_path):
-            with open(audio_path, "rb") as f:
-                audio_bytes = f.read()
-
-            if audio_bytes:
-                st.audio(audio_bytes, format="audio/wav")
-            else:
-                st.warning("Audio could not be generated.")
+        if os.path.exists(audio_path) and os.path.getsize(audio_path) > 44:
+            with open(audio_path, "rb") as audio_file:
+                st.audio(audio_file.read(), format="audio/wav")
+        else:
+            st.warning("Could not generate speech audio.")
 
     except Exception as e:
-        st.warning(f"Text-to-speech is currently unavailable: {e}")
+        st.warning(f"Text-to-speech error: {e}")
 
     finally:
         if engine:
@@ -142,6 +148,7 @@ def speak_text(text):
 
         if audio_path and os.path.exists(audio_path):
             os.remove(audio_path)
+
 
 
 # 8. Display application
