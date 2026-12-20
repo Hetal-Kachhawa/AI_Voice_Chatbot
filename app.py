@@ -95,6 +95,7 @@ def get_ai_response(user_text):
 
 
 # 6. Convert AI response to audio using pyttsx3
+
 def speak_text(text):
     audio_path = None
 
@@ -104,16 +105,21 @@ def speak_text(text):
         ) as audio_file:
             audio_path = audio_file.name
 
-        engine = pyttsx3.init()
-        engine.setProperty("rate", 170)
+        engine = pyttsx3.init(driverName="espeak")
+        engine.setProperty("rate", 150)
+
         engine.save_to_file(text, audio_path)
         engine.runAndWait()
         engine.stop()
 
-        with open(audio_path, "rb") as f:
-            audio_bytes = f.read()
+        if os.path.exists(audio_path):
+            with open(audio_path, "rb") as f:
+                audio_bytes = f.read()
 
-        st.audio(audio_bytes, format="audio/wav")
+            if audio_bytes:
+                st.audio(audio_bytes, format="audio/wav")
+            else:
+                st.warning("Audio could not be generated.")
 
     except Exception as e:
         st.error(f"Text-to-speech error: {e}")
@@ -122,10 +128,6 @@ def speak_text(text):
         if audio_path and os.path.exists(audio_path):
             os.remove(audio_path)
 
-
-# 7. Initialize chat history
-if "chat_history" not in st.session_state:
-    st.session_state.chat_history = []
 
 
 # 8. App interface
