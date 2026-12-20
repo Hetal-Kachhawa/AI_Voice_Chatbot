@@ -1,9 +1,9 @@
 
 import os
 import json
+import streamlit as st
 import streamlit.components.v1 as components
 import speech_recognition as sr
-import pyttsx3
 
 from dotenv import load_dotenv
 from langchain_cohere import ChatCohere
@@ -18,7 +18,7 @@ st.set_page_config(
 )
 
 
-# 2. Load Cohere API key
+# 2. Load API key
 load_dotenv()
 
 api_key = os.getenv("COHERE_API_KEY")
@@ -30,29 +30,28 @@ if not api_key:
         api_key = None
 
 if not api_key:
-    st.error("Cohere API key not found. Check your Streamlit Secrets.")
+    st.error("Cohere API key not found. Please check Streamlit Secrets.")
     st.stop()
 
 
 # 3. Connect to Cohere
 @st.cache_resource
-def create_llm():
+def create_llm(key):
     return ChatCohere(
-        cohere_api_key=api_key,
+        cohere_api_key=key,
         model="command-a-03-2025",
         temperature=0.7
     )
 
-llm = create_llm()
+llm = create_llm(api_key)
 
 
 # 4. Initialize chat history
-# IMPORTANT: This must come before displaying chat messages.
 if "chat_history" not in st.session_state:
     st.session_state["chat_history"] = []
 
 
-# 5. Convert recorded voice to text
+# 5. Convert voice recording to text
 def transcribe_audio(audio_file):
     recognizer = sr.Recognizer()
 
@@ -86,6 +85,10 @@ def get_ai_response(user_text):
         response = llm.invoke(messages)
         answer = response.content
 
+        # Ensure response is text
+        if not isinstance(answer, str):
+            answer = str(answer)
+
         st.session_state["chat_history"].append(
             HumanMessage(content=user_text)
         )
@@ -101,58 +104,40 @@ def get_ai_response(user_text):
         return None
 
 
-# 7. Convert AI response to audio
-
-
+# 7. Browser-based text-to-speech
 def speak_text(text):
     safe_text = json.dumps(text)
 
-    html_code = f"""
-    <div style="font-family: sans-serif;">
-        <button id="speak"
-            style="padding: 10px 18px; border-radius: 8px;
-            border: none; background: #2563eb; color: white;
-            cursor: pointer; margin-right: 8px;">
-            🔊 Play AI Response
-        </button>
+    components.html(
+        f"""
+        <script>
+            const text = {safe_text};
 
-        <button id="stop"
-            style="padding: 10px 18px; border-radius: 8px;
-            border: 1px solid #999; cursor: pointer;">
-            Stop
-        </button>
-    </div>
+            if ("speechSynthesis" in window) {{
+                window.speechSynthesis.cancel();
 
-    <script>
-        const message = {safe_text};
+                const speech = new SpeechSynthesisUtterance(text);
+                speech.lang = "en-US";
+                speech.rate = 1;
+                speech.pitch = 1;
 
-        document.getElementById("speak").onclick = function() {{
-            if (!("speechSynthesis" in window)) {{
-                alert("Speech is not supported in this browser.");
-                return;
+                window.speechSynthesis.speak(speech);
             }}
-
-            window.speechSynthesis.cancel();
-
-            const speech = new SpeechSynthesisUtterance(message);
-            speech.lang = "en-IN";
-            speech.rate = 1;
-            speech.pitch = 1;
-
-            window.speechSynthesis.speak(speech);
-        }};
-
-        document.getElementById("stop").onclick = function() {{
-            window.speechSynthesis.cancel();
-        }};
-    </script>
-    """
-
-    components.html(html_code, height=65)
+        </script>
+        """,
+        height=0
+    )
 
 
+# 8. Application interface
+st.title("🎙️ AI Voice Chatbot")
 
-# 9. Display previous chat messages
+st.write(
+    "Welcome! Talk to your AI assistant or type a message below."
+)
+
+
+# 9. Display previous conversation
 for message in st.session_state["chat_history"]:
 
     if isinstance(message, HumanMessage):
@@ -184,7 +169,7 @@ if user_input:
 
 # 11. Voice chat
 st.divider()
-st.subheader("Voice conversation")
+st.subheader("🎤 Voice conversation")
 
 audio_file = st.audio_input("Record your voice")
 
